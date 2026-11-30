@@ -5,6 +5,8 @@ import numpy as np
 # https://pypi.org/project/ioh/
 import ioh
 from ioh import get_problem, logger, ProblemClass
+from datetime import datetime
+NOW = datetime.now().strftime('%d%h%H%M')
 
 # Make results reproducible
 np.random.seed(42)
@@ -48,7 +50,7 @@ def mutation(individual: np.ndarray, rate: float) -> np.ndarray:
     return new_individual
 
 
-def mating_selection(
+def shifted_roulette_selection(
         parents: list[np.ndarray],
         parent_fitness: list[float],
 ) -> list[np.ndarray]:
@@ -68,7 +70,29 @@ def mating_selection(
     return [parents[i].copy() for i in selected_indices]
 
 
-def s3331261_s2995387_GA(problem: ioh.problem.PBO, dimension, budget=5000, population_size=20, mutation_rate=0.03, crossover_rate=0.5, n_elites=3):
+def tournament_selection(
+        parents: list[np.ndarray],
+        parent_fitness: list[float],
+        k=3
+) -> list[np.ndarray]:
+    mating_pool = []
+    n = len(parents)
+    while len(mating_pool) < n:
+        indices = np.random.choice(n, size=k, replace=False)
+        best_idx = max(indices, key=lambda idx: parent_fitness[idx])
+        mating_pool.append(parents[best_idx].copy())
+
+    return mating_pool
+
+
+def s3331261_s2995387_GA(problem: ioh.problem.PBO,
+                         dimension,
+                         budget=5000,
+                         population_size=20,
+                         mutation_rate=0.03,
+                         crossover_rate=0.5,
+                         n_elites=3,
+                         k=3):
     parents = [
             np.random.randint(0, 2, size=dimension, dtype=int)
             for _ in range(population_size)
@@ -93,7 +117,7 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO, dimension, budget=5000, popul
     # You could also maintain a counter of function evaluations if you prefer.
     while problem.state.evaluations < budget:
         # please implement the mutation, crossover, selection here
-        mating_pool = mating_selection(parents, parent_fitness)
+        mating_pool = mating_selection(parents, parent_fitness, k=k)
         if len(mating_pool) != len(parents):
             raise ValueError("mating_selection must preserve the population size.")
 
@@ -147,7 +171,7 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO, dimension, budget=5000, popul
     return best_fitness
 
 
-def create_problem(dimension: int, fid: int) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
+def create_problem(dimension: int, fid: int, k=3) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
     # Declaration of problems to be tested.
     problem = get_problem(fid, dimension=dimension, instance=1, problem_class=ProblemClass.PBO)
 
@@ -156,7 +180,7 @@ def create_problem(dimension: int, fid: int) -> Tuple[ioh.problem.PBO, ioh.logge
     # `folder_name` is the name of the folder containing all output. You should compress the folder 'run' and upload it to IOHanalyzer.
     l = logger.Analyzer(
         root="data",  # the working directory in which a folder named `folder_name` (the next argument) will be created to store data
-        folder_name="run",  # the folder name to which the raw performance data will be stored
+        folder_name=f"run_{NOW}_k{k}",  # the folder name to which the raw performance data will be stored
         algorithm_name="genetic_algorithm",  # name of your algorithm
         algorithm_info="Practical assignment of the EA course",
     )
@@ -166,23 +190,26 @@ def create_problem(dimension: int, fid: int) -> Tuple[ioh.problem.PBO, ioh.logge
 
 
 if __name__ == "__main__":
-    # this how you run your algorithm with 20 repetitions/independent run
-    # create the LABS problem and the data logger
-    dim_f18 = 50
-    F18, _logger = create_problem(dimension=dim_f18, fid=18)
-    print(f'--- F18 ---')
-    for run in range(20):
-        best = s3331261_s2995387_GA(F18, dim_f18)
-        print(f'Run: {run}: {best}')
-        F18.reset() # it is necessary to reset the problem after each independent run
-    _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+    for k in [3]:
+        mating_selection = tournament_selection  # Edit mating selection function
 
-    # create the N-Queens problem and the data logger
-    dim_f23 = 49
-    F23, _logger = create_problem(dimension=dim_f23, fid=23)
-    print(f'--- F23 ---')
-    for run in range(20):
-        best = s3331261_s2995387_GA(F23, dim_f23)
-        print(f'Run: {run}: {best}')
-        F23.reset()
-    _logger.close()
+        # this how you run your algorithm with 20 repetitions/independent run
+        # create the LABS problem and the data logger
+        dim_f18 = 50
+        F18, _logger = create_problem(dimension=dim_f18, fid=18, k=k)
+        print(f'--- F18 ---')
+        for run in range(20):
+            best = s3331261_s2995387_GA(F18, dim_f18, k=k)
+            print(f'Run: {run}: {best}')
+            F18.reset() # it is necessary to reset the problem after each independent run
+        _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+
+        # create the N-Queens problem and the data logger
+        dim_f23 = 49
+        F23, _logger = create_problem(dimension=dim_f23, fid=23, k=k)
+        print(f'--- F23 ---')
+        for run in range(20):
+            best = s3331261_s2995387_GA(F23, dim_f23, k=k)
+            print(f'Run: {run}: {best}')
+            F23.reset()
+        _logger.close()
