@@ -6,52 +6,68 @@ from ioh import get_problem, logger, ProblemClass
 
 MU = 15
 LAMBDA = 100
+STAGNATION = 30
 # To make the results reproducible 
 np.random.seed(42)
 
-def studentnumber1_studentnumber2_ES(problem, sigma_start=1):
+def studentnumber1_studentnumber2_ES(problem, sigma_start=1, restart=True):
     sigma_min = 1e-10
     dimension = problem.meta_data.n_variables
     budget = 10000 * dimension
-    parents = np.random.uniform(-5,5,size=(MU, dimension))
     tau_ = 1/np.sqrt(2*dimension)
     tau = 1/np.sqrt(2 * np.sqrt(dimension))
-    sigmas = np.full((MU, dimension), sigma_start)
-    parent_fitness = np.array([problem(x) for x in parents])
-    while problem.state.evaluations < budget:
-        offspring_x = []
-        offspring_sigma = []
-        remaining = budget - problem.state.evaluations
-        n_offspring = min(LAMBDA, remaining)
-        for _ in range(n_offspring):
-            # 1. parent selection
-            p1, p2 = np.random.choice(MU, size=2, replace=False)
-            # 2. Intermediate recombination
-            x = (parents[p1]+parents[p2]) / 2 
-            sigma = (sigmas[p1]+sigmas[p2]) / 2
-            # 3. Sigma mutation
-            N0 = np.random.randn() 
-            Ni = np.random.randn(dimension) 
-            sigma = sigma * np.exp(tau_ * N0 + tau * Ni)
-            sigma = np.maximum(sigma, sigma_min)
-            # 4. Mutation of x with new sigma
-            Z = np.random.randn(dimension)
-            x = x + sigma * Z
-            # 5. Keep solution whitin search domain
-            x = np.clip(x,-5,5)
-            offspring_x.append(x)
-            offspring_sigma.append(sigma)
-        offspring_x = np.array(offspring_x)
-        offspring_sigma = np.array(offspring_sigma)
-        offspring_fitness = np.array([problem(x) for x in offspring_x])
-        # (mu + lambda) selection
-        # combined_pop = np.vstack([parents, offspring])
-        # combined_fitness = np.concatenate([parent_fitness, offspring_fitness])
-        # 6. (mu, lambda)-selection
-        best_index = np.argsort(offspring_fitness)[:MU]
-        parents = offspring_x[best_index]
-        sigmas = offspring_sigma[best_index]
-        parent_fitness = offspring_fitness[best_index]
+    while problem.state.evaluations < budget and not problem.state.optimum_found:
+        parents = np.random.uniform(-5,5,size=(MU, dimension))
+        sigmas = np.full((MU, dimension), sigma_start)
+        stuck = False
+        parent_fitness = np.array([problem(x) for x in parents])
+        best_restart = np.min(parent_fitness) 
+        no_improve = 0
+        while problem.state.evaluations < budget and not stuck and not problem.state.optimum_found: 
+            offspring_x = []
+            offspring_sigma = []
+            remaining = budget - problem.state.evaluations
+            n_offspring = min(LAMBDA, remaining)
+            for _ in range(n_offspring):
+                # 1. parent selection
+                p1, p2 = np.random.choice(MU, size=2, replace=False)
+                # 2. Intermediate recombination
+                x = (parents[p1]+parents[p2]) / 2 
+                sigma = (sigmas[p1]+sigmas[p2]) / 2
+                # 3. Sigma mutation
+                N0 = np.random.randn() 
+                Ni = np.random.randn(dimension) 
+                sigma = sigma * np.exp(tau_ * N0 + tau * Ni)
+                sigma = np.maximum(sigma, sigma_min)
+                # 4. Mutation of x with new sigma
+                Z = np.random.randn(dimension)
+                x = x + sigma * Z
+                # 5. Keep solution whitin search domain
+                x = np.clip(x,-5,5)
+                offspring_x.append(x)
+                offspring_sigma.append(sigma)
+            offspring_x = np.array(offspring_x)
+            offspring_sigma = np.array(offspring_sigma)
+            offspring_fitness = np.array([problem(x) for x in offspring_x])
+            best_index = np.argsort(offspring_fitness)[:MU]
+            parents = offspring_x[best_index]
+            sigmas = offspring_sigma[best_index]
+            parent_fitness = offspring_fitness[best_index]
+            min_parent_fit = np.min(parent_fitness)
+            if restart:
+                if min_parent_fit < best_restart:
+                    best_restart = min_parent_fit
+                    no_improve = 0
+                else:
+                    no_improve +=1
+                if no_improve > STAGNATION: 
+                    stuck = True
+                if np.max(sigmas) <= 1e-9:
+                    stuck = True
+        if budget - problem.state.evaluations < MU + LAMBDA:
+            break
+            
+
 
 def create_problem(fid: int, dimension: int, instance: int, l: logger.Analyzer):
     # Declaration of problems to be tested.
@@ -79,37 +95,33 @@ if __name__ == "__main__":
     FUNCTIONS = list(range(1,25))
     DIMENSIONS = [2,5,20]
     INSTANCES = list(range(1,26))
-    FOLDER = "es_sa_baseline"
+    CONFIGS = [
+        # (restart, folder, algorithm_name, algorithm_info)
+        (False, "es_sa_baseline", "SA-ES",         "Self-adaptive (15,100)-ES, intermediate recombination"),
+        (True,  "es_sa_restart",  "SA-ES-restart", "Self-adaptive (15,100)-ES, intermediate recombination, with restarts"),
+    ]
 
-    l = logger.Analyzer(
-        root="data",
-        folder_name=FOLDER,
-        algorithm_name="SA-ES",
-        algorithm_info="Self-adaptive (15,100)-ES, intermediate recombination",
-    )
+    for (restart, folder, algorithm_name, algorithm_info) in CONFIGS:
+        l = logger.Analyzer(
+            root="data",
+            folder_name=folder,
+            algorithm_name=algorithm_name,
+            algorithm_info=algorithm_info,
+        )
+        total_start = time.time()
+        for dim in DIMENSIONS:
+            for fid in FUNCTIONS:
+                start = time.time()
+                for inst in INSTANCES:
+                    problem = create_problem(fid, dimension=dim, instance=inst, l=l)
+                    np.random.seed(10000* dim + 100 * fid +inst)
+                    studentnumber1_studentnumber2_ES(problem, restart=restart)
+                    problem.reset()
+                    problem.detach_logger()
+                print(f"F{fid:2d} {dim:2d}D: {len(INSTANCES)} instances "
+                    f"in {time.time() - start:.1f} s")
 
-    total_start = time.time()
-    for dim in DIMENSIONS:
-        for fid in FUNCTIONS:
-            start = time.time()
-            for inst in INSTANCES:
-                problem = create_problem(fid, dimension=dim, instance=inst, l=l)
-                np.random.seed(10000* dim + 100 * fid +inst)
-                studentnumber1_studentnumber2_ES(problem)
-                problem.reset()
-                problem.detach_logger()
-            print(f"F{fid:2d} {dim:2d}D: {len(INSTANCES)} instances "
-                  f"in {time.time() - start:.1f} s")
-
-    l.close() 
-    print(f"Total: {(time.time() - total_start) / 60:.1f} min")
-    # F23, _logger = create_problem(23, dimension)
-    # F1, _logger = create_problem(1, dimension)
-    # sigma = 0.5
-    # for run in range(20): 
-    #     print(f"\n--- Run {run + 1} ---")
-    #     studentnumber1_studentnumber2_ES(F23, sigma=sigma)
-    #     F23.reset() # it is necessary to reset the problem after each independent run
-    # _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+        l.close() 
+        print(f"Total {algorithm_name}: {(time.time() - total_start) / 60:.1f} min")
 
 
