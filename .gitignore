@@ -10,3 +10,6 @@ env/
 
 # vscode
 .vscode/
+
+# zip
+*.zip
