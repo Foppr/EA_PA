@@ -15,22 +15,14 @@ np.random.seed(42)
 def crossover(
         parent_1: np.ndarray,
         parent_2: np.ndarray,
-        dimension
+        dimension: int
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Create two offspring using uniform crossover."""
-    # `crossover_probability` is handled in the main GA loop. Inside
-    # uniform crossover, each bit position is swapped with rate 0.5.
-    child_1, child_2 = np.zeros(dimension), np.zeros(dimension)
-    for i_1, bit_1 in enumerate(child_1):
-        pbit1, pbit2 = parent_1[i_1], parent_2[i_1]
-        chosen_bit = np.random.choice([pbit1, pbit2])
-        child_1[i_1] = chosen_bit
-
-    for i_2, bit_2 in enumerate(child_2):
-        pbit1, pbit2 = parent_1[i_2], parent_2[i_2]
-        chosen_bit = np.random.choice([pbit1, pbit2])
-        child_2[i_2] = chosen_bit
-
+    """Create two complementary offspring using 2-point crossover."""
+    pt1, pt2 = sorted(np.random.choice(range(1, dimension), size=2, replace=False))
+    child_1 = parent_1.copy()
+    child_2 = parent_2.copy()
+    child_1[pt1:pt2] = parent_2[pt1:pt2]
+    child_2[pt1:pt2] = parent_1[pt1:pt2]
     return child_1, child_2
 
 
@@ -73,7 +65,7 @@ def shifted_roulette_selection(
 def tournament_selection(
         parents: list[np.ndarray],
         parent_fitness: list[float],
-        k=3
+        k=5
 ) -> list[np.ndarray]:
     mating_pool = []
     n = len(parents)
@@ -85,14 +77,17 @@ def tournament_selection(
     return mating_pool
 
 
+mating_selection = tournament_selection  # Edit mating selection function
+
+
 def s3331261_s2995387_GA(problem: ioh.problem.PBO,
                          dimension,
                          budget=5000,
                          population_size=20,
-                         mutation_rate=0.03,
-                         crossover_rate=0.5,
+                         mutation_rate=0.01,
+                         crossover_rate=0.7,
                          n_elites=3,
-                         k=3):
+                         k=5):
     parents = [
             np.random.randint(0, 2, size=dimension, dtype=int)
             for _ in range(population_size)
@@ -116,6 +111,11 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
     # which is incremented by 1 whenever you call `problem(x)`.
     # You could also maintain a counter of function evaluations if you prefer.
     while problem.state.evaluations < budget:
+        # Perform mutation rate decay to promote early exploration and late exploitation
+        progress = problem.state.evaluations / budget
+        min_rate = 1 / dimension
+        current_mut_rate = (2.0 * mutation_rate) * (1 - progress) + min_rate * progress
+
         # please implement the mutation, crossover, selection here
         mating_pool = mating_selection(parents, parent_fitness, k=k)
         if len(mating_pool) != len(parents):
@@ -137,8 +137,8 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
             else:
                 child_1, child_2 = parent_1.copy(), parent_2.copy()
 
-            child_1 = mutation(np.asarray(child_1, dtype=int), mutation_rate)
-            child_2 = mutation(np.asarray(child_2, dtype=int), mutation_rate)
+            child_1 = mutation(np.asarray(child_1, dtype=int), current_mut_rate)
+            child_2 = mutation(np.asarray(child_2, dtype=int), current_mut_rate)
             offspring.append(np.asarray(child_1, dtype=int))
             if len(offspring) < n_offspring:
                 offspring.append(np.asarray(child_2, dtype=int))
@@ -146,6 +146,16 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
             pair_index += 1
 
         offspring_fitness: list[float] = []
+
+        # Clone / duplicate avoidance
+        seen = {p.tobytes() for p in parents}
+        for idx, individual in enumerate(offspring):
+            while individual.tobytes() in seen:
+                flip_pos = np.random.randint(0, dimension)
+                individual[flip_pos] = 1 - individual[flip_pos]
+            seen.add(individual.tobytes())
+            offspring[idx] = individual
+
         for individual in offspring:
             fitness = float(problem(individual))
             offspring_fitness.append(fitness)
@@ -171,7 +181,7 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
     return best_fitness
 
 
-def create_problem(dimension: int, fid: int, k=3) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
+def create_problem(dimension: int, fid: int, k=5) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
     # Declaration of problems to be tested.
     problem = get_problem(fid, dimension=dimension, instance=1, problem_class=ProblemClass.PBO)
 
@@ -180,7 +190,7 @@ def create_problem(dimension: int, fid: int, k=3) -> Tuple[ioh.problem.PBO, ioh.
     # `folder_name` is the name of the folder containing all output. You should compress the folder 'run' and upload it to IOHanalyzer.
     l = logger.Analyzer(
         root="data",  # the working directory in which a folder named `folder_name` (the next argument) will be created to store data
-        folder_name=f"run_{NOW}_k{k}",  # the folder name to which the raw performance data will be stored
+        folder_name=f"run_{NOW}",  # the folder name to which the raw performance data will be stored
         algorithm_name="genetic_algorithm",  # name of your algorithm
         algorithm_info="Practical assignment of the EA course",
     )
@@ -190,26 +200,54 @@ def create_problem(dimension: int, fid: int, k=3) -> Tuple[ioh.problem.PBO, ioh.
 
 
 if __name__ == "__main__":
-    for k in [3]:
-        mating_selection = tournament_selection  # Edit mating selection function
+    pop_sizes = [20]
+    mut_rates = [0.01]
+    cross_rates = [0.3]
+    n_elites = [2]
+    ks = [8]
 
-        # this how you run your algorithm with 20 repetitions/independent run
-        # create the LABS problem and the data logger
-        dim_f18 = 50
-        F18, _logger = create_problem(dimension=dim_f18, fid=18, k=k)
-        print(f'--- F18 ---')
-        for run in range(20):
-            best = s3331261_s2995387_GA(F18, dim_f18, k=k)
-            print(f'Run: {run}: {best}')
-            F18.reset() # it is necessary to reset the problem after each independent run
-        _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+    for pop_size in pop_sizes:
+        for mut_rate in mut_rates:
+            for cross_rate in cross_rates:
+                for n_elite in n_elites:
+                    for k in ks:
+                        # this how you run your algorithm with 20 repetitions/independent run
+                        # create the LABS problem and the data logger
+                        dim_f18 = 50
+                        F18, _logger = create_problem(dimension=dim_f18, fid=18)
+                        print(f'--- F18 ---')
+                        total = 0
+                        for run in range(20):
+                            best = s3331261_s2995387_GA(F18, dim_f18,
+                                                        population_size=pop_size,
+                                                        mutation_rate=mut_rate,
+                                                        crossover_rate=cross_rate,
+                                                        n_elites=n_elite,
+                                                        k=k
+                                                        )
+                            # print(f'Run: {run}: {best}')
+                            total += best
+                            F18.reset() # it is necessary to reset the problem after each independent run
+                        _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+                        avg = total / 20
+                        print(f'F18 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')
 
-        # create the N-Queens problem and the data logger
-        dim_f23 = 49
-        F23, _logger = create_problem(dimension=dim_f23, fid=23, k=k)
-        print(f'--- F23 ---')
-        for run in range(20):
-            best = s3331261_s2995387_GA(F23, dim_f23, k=k)
-            print(f'Run: {run}: {best}')
-            F23.reset()
-        _logger.close()
+                        # create the N-Queens problem and the data logger
+                        dim_f23 = 49
+                        F23, _logger = create_problem(dimension=dim_f23, fid=23)
+                        print(f'--- F23 ---')
+                        total = 0
+                        for run in range(20):
+                            best = s3331261_s2995387_GA(F23, dim_f23,
+                                                        population_size=pop_size,
+                                                        mutation_rate=mut_rate,
+                                                        crossover_rate=cross_rate,
+                                                        n_elites=n_elite,
+                                                        k=k
+                                                        )
+                            # print(f'Run: {run}: {best}')
+                            total += best
+                            F23.reset()
+                        _logger.close()
+                        avg = total / 20
+                        print(f'F23 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')

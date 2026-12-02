@@ -9,23 +9,25 @@ from GA import create_problem, s3331261_s2995387_GA
 # https://iohprofiler.github.io/IOHexp/ and
 # https://pypi.org/project/ioh/
 from ioh import ProblemClass, get_problem, logger
+from datetime import datetime
 
+NOW = datetime.now().strftime('%d%h%H%M')
 budget = 100_000
 DIM_F18 = 50
 DIM_F23 = 49
 
 # configurations, evaluations per run, runs per problem
-SCHEDULE = [(20, 500, 1), (6, 1500, 1), (3, 5000, 2)]
+SCHEDULE = [(16, 1000, 2), (6, 1000, 2), (3, 1000, 2)]
 
 # Make results reproducible
 np.random.seed(42)
 
-# Hyperparameters
 hyperparameter_space = {
-    "population_size": [10, 20, 30, 50],
-    "mutation_rate": [0.01, 0.02, 0.03, 0.04],
-    "crossover_rate": [0.5, 0.7, 0.9],
-    "n_elites": [1, 2, 3],
+    "population_size": [12, 20, 35, 50],
+    "mutation_rate": [0.01, 0.02, 0.035, 0.05],
+    "crossover_rate": [0.3, 0.5, 0.7, 0.9],
+    "n_elites": [1, 2, 4],
+    "k": [2, 3, 5, 8],
 }
 
 def sample_configs(amount):
@@ -80,7 +82,7 @@ def successive_halving(configs, F18, F23):
             F23_scores.append(avg_F23)
         combined = (rank_score(F18_scores) + rank_score(F23_scores)) / 2  # lower is better
         order = np.argsort(combined)
-        print(f"Round {rung}: {total_used} evaluations used.") 
+        # print(f"Round {rung}: {total_used} evaluations used.")
         if rung + 1 < len(SCHEDULE):
             n_next = SCHEDULE[rung + 1][0]
         else:
@@ -94,26 +96,31 @@ def successive_halving(configs, F18, F23):
                 "F23": F23_scores[i],
                 "avg_rank": combined[i], "kept": pos < n_next
             })
-            print(configs[i], F18_scores[i], F23_scores[i], combined[i])
+            # print(configs[i], F18_scores[i], F23_scores[i], combined[i])
         
         configs = [configs[i] for i in order]
     assert total_used <= budget
-    with open("tuning_results.csv", "w", newline="") as f:
+    with open(f"tuning_results_{NOW}.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=log_rows[0].keys())
         writer.writeheader()
         writer.writerows(log_rows)    
     winner = configs[0]
+
+    print(f'total used: {total_used}')
+
     return winner
 
 def tune_hyperparameters():
     F18 = get_problem(18, dimension=50, instance=1, problem_class=ProblemClass.PBO)
     F23 = get_problem(23, dimension=49, instance=1, problem_class=ProblemClass.PBO)
     winner = successive_halving(sample_configs(SCHEDULE[0][0]), F18, F23)
-    return winner["population_size"], winner["mutation_rate"], winner["crossover_rate"], winner["n_elites"]
+    return winner["population_size"], winner["mutation_rate"], winner["crossover_rate"], winner["n_elites"], winner['k']
     
 if __name__ == "__main__":
-    population_size, mutation_rate, crossover_rate, n_elites = tune_hyperparameters()
-    print(population_size)
-    print(mutation_rate)
-    print(crossover_rate)
-    print(n_elites)
+    pop_size, mut_rate, cross_rate, n_elite, k = tune_hyperparameters()
+
+    print(pop_size)
+    print(mut_rate)
+    print(cross_rate)
+    print(n_elite)
+    print(k)
