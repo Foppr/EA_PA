@@ -26,20 +26,10 @@ def crossover(
     return child_1, child_2
 
 
-def mutation(individual: np.ndarray, rate: float) -> np.ndarray:
-    """Apply standard bit mutation and return a new individual."""
-    new_individual = individual.copy()
-    decisions = [True, False]
-    for i, bit in enumerate(new_individual):
-        p = [rate, 1 - rate]
-        flip = np.random.choice(decisions, p=p)
-        if flip:
-            if new_individual[i] == 0:
-                new_individual[i] = 1
-            else:
-                new_individual[i] = 0
-
-    return new_individual
+def mutation(individual: np.ndarray, mutation_rate: float) -> np.ndarray:
+    """Bit-flip mutation."""
+    flip_mask = np.random.random(individual.shape) < mutation_rate
+    return np.bitwise_xor(individual, flip_mask.astype(individual.dtype))
 
 
 def shifted_roulette_selection(
@@ -200,11 +190,11 @@ def create_problem(dimension: int, fid: int, k=5) -> Tuple[ioh.problem.PBO, ioh.
 
 
 if __name__ == "__main__":
-    pop_sizes = [20]
-    mut_rates = [0.01]
-    cross_rates = [0.3]
-    n_elites = [2]
-    ks = [8]
+    pop_sizes = [48]
+    mut_rates = [0.006]
+    cross_rates = [0.5]
+    n_elites = [3]
+    ks = [4]
 
     for pop_size in pop_sizes:
         for mut_rate in mut_rates:

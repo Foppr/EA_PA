@@ -17,18 +17,18 @@ DIM_F18 = 50
 DIM_F23 = 49
 
 # configurations, evaluations per run, runs per problem
-SCHEDULE = [(16, 1000, 2), (6, 1000, 2), (3, 1000, 2)]
+SCHEDULE = [(8, 5000, 1), (2, 5000, 1)]
 
 # Make results reproducible
 np.random.seed(42)
 
-hyperparameter_space = {
-    "population_size": [12, 20, 35, 50],
-    "mutation_rate": [0.01, 0.02, 0.035, 0.05],
-    "crossover_rate": [0.3, 0.5, 0.7, 0.9],
-    "n_elites": [1, 2, 4],
-    "k": [2, 3, 5, 8],
-}
+hyperparameter_space = {'population_size': [42, 45, 48],
+                        'mutation_rate': [0.006, 0.007, 0.008],
+                        'crossover_rate': [0.5, 0.6, 0.65],
+                        'n_elites': [3, 4, 5],
+                        'k': [3, 4]
+                        }
+
 
 def sample_configs(amount):
     keys = list(hyperparameter_space.keys())
