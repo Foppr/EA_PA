@@ -42,7 +42,7 @@ def s2995387_s3331261_ES(problem, sigma_start=1, restart=True):
                 # 4. Mutation of x with new sigma
                 Z = np.random.randn(dimension)
                 x = x + sigma * Z
-                # 5. Keep solution whitin search domain
+                # 5. Keep solution within search domain
                 x = np.clip(x,-5,5)
                 offspring_x.append(x)
                 offspring_sigma.append(sigma)
