@@ -24,7 +24,7 @@ def config_key(r):
     return (r["population_size"], r["mutation_rate"], r["crossover_rate"], r["n_elites"])
 
 
-# Group the rows per configuration: one curve per config, ordered by round
+# Group the rows per configuration
 curves = defaultdict(list)
 for r in rows:
     curves[config_key(r)].append(r)
@@ -34,7 +34,7 @@ for pts in curves.values():
 last_round = max(r["round"] for r in rows)
 winner = next(config_key(r) for r in rows if r["round"] == last_round and r["kept"])
 
-# Number of configs and budget per round (for the annotations)
+# Number of configs and budget per round
 rounds = sorted({r["round"] for r in rows})
 budgets = [next(r["run_budget"] for r in rows if r["round"] == k) for k in rounds]
 n_configs = [sum(r["round"] == k for r in rows) for k in rounds]
@@ -42,7 +42,7 @@ n_configs = [sum(r["round"] == k for r in rows) for k in rounds]
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
 for ax, prob, title in zip(axes, ["F18", "F23"], ["F18 (LABS)", "F23 (N-Queens)"]):
-    # Draw the gray curves first, the winner last so it is on top
+    # The gray curves first, the winner last so it is on top
     for key, pts in sorted(curves.items(), key=lambda kv: kv[0] == winner):
         xs = [p["run_budget"] for p in pts]
         ys = [p[prob] for p in pts]

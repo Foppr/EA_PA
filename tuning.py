@@ -3,7 +3,7 @@ import ioh
 import numpy as np
 import itertools
 import csv
-from GA import create_problem, s3331261_s2995387_GA
+from s2995387_s3331261_GA import create_problem, s3331261_s2995387_GA
 
 # you need to install this package `ioh`. Please see documentations here:
 # https://iohprofiler.github.io/IOHexp/ and

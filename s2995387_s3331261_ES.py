@@ -10,7 +10,7 @@ STAGNATION = 30
 # To make the results reproducible 
 np.random.seed(42)
 
-def studentnumber1_studentnumber2_ES(problem, sigma_start=1, restart=True):
+def s2995387_s3331261_ES(problem, sigma_start=1, restart=True):
     sigma_min = 1e-10
     dimension = problem.meta_data.n_variables
     budget = 10000 * dimension
@@ -42,7 +42,7 @@ def studentnumber1_studentnumber2_ES(problem, sigma_start=1, restart=True):
                 # 4. Mutation of x with new sigma
                 Z = np.random.randn(dimension)
                 x = x + sigma * Z
-                # 5. Keep solution whitin search domain
+                # 5. Keep solution within search domain
                 x = np.clip(x,-5,5)
                 offspring_x.append(x)
                 offspring_sigma.append(sigma)
@@ -72,25 +72,13 @@ def studentnumber1_studentnumber2_ES(problem, sigma_start=1, restart=True):
 def create_problem(fid: int, dimension: int, instance: int, l: logger.Analyzer):
     # Declaration of problems to be tested.
     problem = get_problem(fid, dimension=dimension, instance=instance, problem_class=ProblemClass.BBOB)
-
-    # Create default logger compatible with IOHanalyzer
-    # `root` indicates where the output files are stored.
-    # `folder_name` is the name of the folder containing all output. You should compress the folder 'run' and upload it to IOHanalyzer.
-    # l = logger.Analyzer(
-    #     root="data",  # the working directory in which a folder named `folder_name` (the next argument) will be created to store data
-    #     folder_name="run",  # the folder name to which the raw performance data will be stored
-    #     algorithm_name="evolution strategy",  # name of your algorithm
-    #     algorithm_info="Practical assignment part2 of the EA course",
-    # )
     # attach the logger to the problem
     problem.attach_logger(l)
     return problem
 
 
 if __name__ == "__main__":
-    import time
-    # this how you run your algorithm with 20 repetitions/independent run
-   
+    import time   
     # setting
     FUNCTIONS = list(range(1,25))
     DIMENSIONS = [2,5,20]
@@ -115,7 +103,7 @@ if __name__ == "__main__":
                 for inst in INSTANCES:
                     problem = create_problem(fid, dimension=dim, instance=inst, l=l)
                     np.random.seed(10000* dim + 100 * fid +inst)
-                    studentnumber1_studentnumber2_ES(problem, restart=restart)
+                    s2995387_s3331261_ES(problem, restart=restart)
                     problem.reset()
                     problem.detach_logger()
                 print(f"F{fid:2d} {dim:2d}D: {len(INSTANCES)} instances "
