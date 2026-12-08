@@ -100,6 +100,7 @@ def successive_halving(configs, F18, F23):
         
         configs = [configs[i] for i in order]
     assert total_used <= budget
+    print(total_used)
     with open(f"tuning_results_{NOW}.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=log_rows[0].keys())
         writer.writeheader()

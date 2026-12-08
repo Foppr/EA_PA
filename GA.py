@@ -8,9 +8,6 @@ from ioh import get_problem, logger, ProblemClass
 from datetime import datetime
 NOW = datetime.now().strftime('%d%h%H%M')
 
-# Make results reproducible
-np.random.seed(42)
-
 
 def crossover(
         parent_1: np.ndarray,
@@ -32,31 +29,12 @@ def mutation(individual: np.ndarray, mutation_rate: float) -> np.ndarray:
     return np.bitwise_xor(individual, flip_mask.astype(individual.dtype))
 
 
-def shifted_roulette_selection(
-        parents: list[np.ndarray],
-        parent_fitness: list[float],
-) -> list[np.ndarray]:
-    min_f = min(parent_fitness)
-    shifted_fitness = [f - min_f for f in parent_fitness]
-    total_f = sum(shifted_fitness)
-
-    n_parents = len(parents)
-    if total_f == 0:
-        p = [1.0 / n_parents] * n_parents
-    else:
-        p = [f / total_f for f in shifted_fitness]
-
-    # print(p)
-
-    selected_indices = np.random.choice(n_parents, size=n_parents, p=p)
-    return [parents[i].copy() for i in selected_indices]
-
-
-def tournament_selection(
+def mating_selection(
         parents: list[np.ndarray],
         parent_fitness: list[float],
         k=5
 ) -> list[np.ndarray]:
+    """Tournament selection"""
     mating_pool = []
     n = len(parents)
     while len(mating_pool) < n:
@@ -65,9 +43,6 @@ def tournament_selection(
         mating_pool.append(parents[best_idx].copy())
 
     return mating_pool
-
-
-mating_selection = tournament_selection  # Edit mating selection function
 
 
 def s3331261_s2995387_GA(problem: ioh.problem.PBO,
@@ -103,7 +78,7 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
     while problem.state.evaluations < budget:
         # Perform mutation rate decay to promote early exploration and late exploitation
         progress = problem.state.evaluations / budget
-        min_rate = 1 / dimension
+        min_rate = 1 / dimension**2
         current_mut_rate = (2.0 * mutation_rate) * (1 - progress) + min_rate * progress
 
         # please implement the mutation, crossover, selection here
@@ -190,54 +165,53 @@ def create_problem(dimension: int, fid: int, k=5) -> Tuple[ioh.problem.PBO, ioh.
 
 
 if __name__ == "__main__":
-    pop_sizes = [48]
-    mut_rates = [0.006]
-    cross_rates = [0.5]
-    n_elites = [3]
-    ks = [4]
+    baseline = ((20, 0.05, 0.9, 1, 3), 'Baseline')
+    tuned = ((45, 0.006, 0.5, 3, 4), 'Tuned')
+    methods = [baseline, tuned]
 
-    for pop_size in pop_sizes:
-        for mut_rate in mut_rates:
-            for cross_rate in cross_rates:
-                for n_elite in n_elites:
-                    for k in ks:
-                        # this how you run your algorithm with 20 repetitions/independent run
-                        # create the LABS problem and the data logger
-                        dim_f18 = 50
-                        F18, _logger = create_problem(dimension=dim_f18, fid=18)
-                        print(f'--- F18 ---')
-                        total = 0
-                        for run in range(20):
-                            best = s3331261_s2995387_GA(F18, dim_f18,
-                                                        population_size=pop_size,
-                                                        mutation_rate=mut_rate,
-                                                        crossover_rate=cross_rate,
-                                                        n_elites=n_elite,
-                                                        k=k
-                                                        )
-                            # print(f'Run: {run}: {best}')
-                            total += best
-                            F18.reset() # it is necessary to reset the problem after each independent run
-                        _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
-                        avg = total / 20
-                        print(f'F18 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')
+    for params, name in methods:
+        # Make results reproducible
+        np.random.seed(42)
 
-                        # create the N-Queens problem and the data logger
-                        dim_f23 = 49
-                        F23, _logger = create_problem(dimension=dim_f23, fid=23)
-                        print(f'--- F23 ---')
-                        total = 0
-                        for run in range(20):
-                            best = s3331261_s2995387_GA(F23, dim_f23,
-                                                        population_size=pop_size,
-                                                        mutation_rate=mut_rate,
-                                                        crossover_rate=cross_rate,
-                                                        n_elites=n_elite,
-                                                        k=k
-                                                        )
-                            # print(f'Run: {run}: {best}')
-                            total += best
-                            F23.reset()
-                        _logger.close()
-                        avg = total / 20
-                        print(f'F23 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')
+        print(f'--- {name} ---')
+        pop_size, mut_rate, cross_rate, n_elite, k = params
+        # this how you run your algorithm with 20 repetitions/independent run
+        # create the LABS problem and the data logger
+        dim_f18 = 50
+        F18, _logger = create_problem(dimension=dim_f18, fid=18)
+        print(f'--- F18 ---')
+        total = 0
+        for run in range(20):
+            best = s3331261_s2995387_GA(F18, dim_f18,
+                                        population_size=pop_size,
+                                        mutation_rate=mut_rate,
+                                        crossover_rate=cross_rate,
+                                        n_elites=n_elite,
+                                        k=k
+                                        )
+            # print(f'Run: {run}: {best}')
+            total += best
+            F18.reset() # it is necessary to reset the problem after each independent run
+        _logger.close() # after all runs, it is necessary to close the logger to make sure all data are written to the folder
+        avg = total / 20
+        print(f'F18 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')
+
+        # create the N-Queens problem and the data logger
+        dim_f23 = 49
+        F23, _logger = create_problem(dimension=dim_f23, fid=23)
+        print(f'--- F23 ---')
+        total = 0
+        for run in range(20):
+            best = s3331261_s2995387_GA(F23, dim_f23,
+                                        population_size=pop_size,
+                                        mutation_rate=mut_rate,
+                                        crossover_rate=cross_rate,
+                                        n_elites=n_elite,
+                                        k=k
+                                        )
+            # print(f'Run: {run}: {best}')
+            total += best
+            F23.reset()
+        _logger.close()
+        avg = total / 20
+        print(f'F23 | best_y avg: {avg} | pop={pop_size} | mut={mut_rate} | cross={cross_rate} | n_elites={n_elite} | k={k}')
