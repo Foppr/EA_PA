@@ -129,14 +129,6 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
                 best_fitness = fitness
                 best_individual = individual.copy()
 
-        # if problem.state.evaluations % 1000 == 0:
-        #     print(f'---- Eval {problem.state.evaluations}: best fitness {best_fitness} ----')
-
-        # print(f'Offspring fitness: {offspring_fitness}')
-
-        # Generational replacement. A shortened final generation is safe
-        # because the evaluation budget is exhausted immediately afterward.
-
         elite_indices = np.argsort(parent_fitness)[-n_elites:]
         elites = [parents[i].copy() for i in elite_indices]
         elite_fitness = [parent_fitness[i] for i in elite_indices]
