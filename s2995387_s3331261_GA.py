@@ -138,7 +138,7 @@ def s3331261_s2995387_GA(problem: ioh.problem.PBO,
     return best_fitness
 
 
-def create_problem(dimension: int, fid: int, k=5) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
+def create_problem(dimension: int, fid: int, folder_name: str, algorithm_name: str) -> Tuple[ioh.problem.PBO, ioh.logger.Analyzer]:
     # Declaration of problems to be tested.
     problem = get_problem(fid, dimension=dimension, instance=1, problem_class=ProblemClass.PBO)
 
@@ -147,8 +147,8 @@ def create_problem(dimension: int, fid: int, k=5) -> Tuple[ioh.problem.PBO, ioh.
     # `folder_name` is the name of the folder containing all output. You should compress the folder 'run' and upload it to IOHanalyzer.
     l = logger.Analyzer(
         root="data",  # the working directory in which a folder named `folder_name` (the next argument) will be created to store data
-        folder_name=f"run_{NOW}",  # the folder name to which the raw performance data will be stored
-        algorithm_name="genetic_algorithm",  # name of your algorithm
+        folder_name=folder_name,  # the folder name to which the raw performance data will be stored
+        algorithm_name=algorithm_name,  # name of your algorithm
         algorithm_info="Practical assignment of the EA course",
     )
     # attach the logger to the problem
@@ -170,7 +170,9 @@ if __name__ == "__main__":
         # this how you run your algorithm with 20 repetitions/independent run
         # create the LABS problem and the data logger
         dim_f18 = 50
-        F18, _logger = create_problem(dimension=dim_f18, fid=18)
+        F18, _logger = create_problem(dimension=dim_f18, fid=18,
+                                      folder_name=f"ga_{name.lower()}_f18",
+                                      algorithm_name=f"GA-{name}")
         print(f'--- F18 ---')
         total = 0
         for run in range(20):
@@ -190,7 +192,9 @@ if __name__ == "__main__":
 
         # create the N-Queens problem and the data logger
         dim_f23 = 49
-        F23, _logger = create_problem(dimension=dim_f23, fid=23)
+        F23, _logger = create_problem(dimension=dim_f23, fid=23,
+                                      folder_name=f"ga_{name.lower()}_f23",
+                                      algorithm_name=f"GA-{name}")
         print(f'--- F23 ---')
         total = 0
         for run in range(20):
